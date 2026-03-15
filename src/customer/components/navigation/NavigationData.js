@@ -37,7 +37,7 @@ const NavigationData = {
           id: 'accessories',
           name: 'Accessories',
           items: [
-            { name: 'Watches', href: '#' },
+            { name: 'Watches', slug: 'mens_watch', href: '#' },
             { name: 'Wallets', href: '#' },
             { name: 'Bags', href: '#' },
             { name: 'Sunglasses', href: '#' },

@@ -1,6 +1,63 @@
 import React, { useState } from 'react';
-import { Grid, TextField, Button, Typography, Alert } from '@mui/material';
+import { TextField, Button, Typography, Alert, MenuItem } from '@mui/material';
 import { adminApi } from '../services/adminApi';
+import NavigationData from '../../customer/components/navigation/NavigationData';
+
+const slugify = (text = "") =>
+    text
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, "_")
+        .replace(/[^a-z0-9_]/g, "");
+
+const THIRD_CATEGORY_OVERRIDES = {
+    women: {
+        clothing: [
+            { label: "Tops", value: "womens_top" },
+            { label: "Dresses", value: "womens_dress" },
+            { label: "Pants", value: "womens_pant" },
+        ],
+    },
+    men: {
+        clothing: [
+            { label: "Mens Kurta", value: "mens_kurta" },
+            { label: "Jackets", value: "mens_jackets" },
+            { label: "Pants", value: "pants" },
+            { label: "T-Shirts", value: "t_shirts" },
+        ],
+        accessories: [
+            { label: "Watches", value: "mens_watch" },
+            { label: "Wallets", value: "wallets" },
+            { label: "Bags", value: "bags" },
+        ],
+    },
+};
+
+const CATEGORY_TREE = NavigationData.categories.reduce((acc, topCategory) => {
+    const topKey = String(topCategory?.id || "").trim();
+    if (!topKey) return acc;
+
+    acc[topKey] = (topCategory?.sections || []).reduce((sectionAcc, section) => {
+        const secondKey = String(section?.id || "").trim();
+        if (!secondKey) return sectionAcc;
+
+        const defaultThirdOptions = (section?.items || [])
+            .filter((item) => String(item?.name || "").trim().toLowerCase() !== "browse all")
+            .map((item) => ({
+                label: item.name,
+                value: item.slug || slugify(item.name),
+            }));
+
+        const thirdOptions = THIRD_CATEGORY_OVERRIDES?.[topKey]?.[secondKey] || defaultThirdOptions;
+
+        sectionAcc[secondKey] = thirdOptions;
+        return sectionAcc;
+    }, {});
+
+    return acc;
+}, {});
+
+const TOP_CATEGORY_OPTIONS = Object.keys(CATEGORY_TREE);
 
 const CreateProductForm = () => {
     const [productData, setProductData] = useState({
@@ -27,6 +84,15 @@ const CreateProductForm = () => {
         setProductData((prevState) => {
             const next = { ...prevState, [name]: value };
 
+            if (name === "topLevelCategory") {
+                next.secondLevelCategory = "";
+                next.thirdLevelCategory = "";
+            }
+
+            if (name === "secondLevelCategory") {
+                next.thirdLevelCategory = "";
+            }
+
             if (name === "price" || name === "discountedPrice") {
                 const price = Number(next.price);
                 const discounted = Number(next.discountedPrice);
@@ -43,6 +109,15 @@ const CreateProductForm = () => {
             return next;
         });
     };
+
+    const secondCategoryOptions = productData.topLevelCategory
+        ? Object.keys(CATEGORY_TREE[productData.topLevelCategory] || {})
+        : [];
+
+    const thirdCategoryOptions =
+        productData.topLevelCategory && productData.secondLevelCategory
+            ? CATEGORY_TREE[productData.topLevelCategory]?.[productData.secondLevelCategory] || []
+            : [];
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -108,52 +183,105 @@ const CreateProductForm = () => {
             {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <form onSubmit={handleSubmit}>
-                <Grid container spacing={3}>
-                    <Grid item xs={12}>
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <div className="md:col-span-2">
                         <TextField fullWidth label="Image URL" name="imageUrl" value={productData.imageUrl} onChange={handleChange} />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Title" name="title" value={productData.title} onChange={handleChange} />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
-                        <TextField fullWidth label="Top Category (e.g. men)" name="topLevelCategory" value={productData.topLevelCategory} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
-                        <TextField fullWidth label="Second Category (e.g. clothing)" name="secondLevelCategory" value={productData.secondLevelCategory} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
-                        <TextField fullWidth label="Third Category (e.g. mens_kurta)" name="thirdLevelCategory" value={productData.thirdLevelCategory} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
+                        <TextField
+                            select
+                            fullWidth
+                            label="Top Category"
+                            name="topLevelCategory"
+                            value={productData.topLevelCategory}
+                            onChange={handleChange}
+                            required
+                        >
+                            <MenuItem value="" disabled>
+                                Select top category
+                            </MenuItem>
+                            {TOP_CATEGORY_OPTIONS.map((option) => (
+                                <MenuItem key={option} value={option}>
+                                    {option.toUpperCase()}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </div>
+                    <div>
+                        <TextField
+                            select
+                            fullWidth
+                            label="Second Category"
+                            name="secondLevelCategory"
+                            value={productData.secondLevelCategory}
+                            onChange={handleChange}
+                            required
+                            disabled={!productData.topLevelCategory}
+                        >
+                            <MenuItem value="" disabled>
+                                Select second category
+                            </MenuItem>
+                            {secondCategoryOptions.map((option) => (
+                                <MenuItem key={option} value={option}>
+                                    {option.charAt(0).toUpperCase() + option.slice(1)}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </div>
+                    <div>
+                        <TextField
+                            select
+                            fullWidth
+                            label="Third Category"
+                            name="thirdLevelCategory"
+                            value={productData.thirdLevelCategory}
+                            onChange={handleChange}
+                            required
+                            disabled={!productData.secondLevelCategory}
+                        >
+                            <MenuItem value="" disabled>
+                                Select third category
+                            </MenuItem>
+                            {thirdCategoryOptions.map((option) => (
+                                <MenuItem key={option.value} value={option.value}>
+                                    {option.label}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Brand" name="brand" value={productData.brand} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Price" name="price" type="number" value={productData.price} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Discounted Price" name="discountedPrice" type="number" value={productData.discountedPrice} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Discount Percent (Auto)" name="discountPercent" type="number" value={productData.discountPercent} InputProps={{ readOnly: true }} />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Quantity" name="quantity" type="number" value={productData.quantity} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Color" name="color" value={productData.color} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
+                    </div>
+                    <div>
                         <TextField fullWidth label="Sizes (comma separated)" name="sizeCsv" value={productData.sizeCsv} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12}>
+                    </div>
+                    <div className="md:col-span-2">
                         <TextField fullWidth label="Description" name="description" multiline rows={4} value={productData.description} onChange={handleChange} required />
-                    </Grid>
-                    <Grid item xs={12}>
+                    </div>
+                    <div className="md:col-span-2">
                         <Button disabled={loading} variant='contained' size='large' sx={{ p: 1.8 }} className='bg-[#9155FD]' type='submit' fullWidth>
                             {loading ? "Saving..." : "Add Product"}
                         </Button>
-                    </Grid>
-                </Grid>
+                    </div>
+                </div>
             </form>
         </div>
     );

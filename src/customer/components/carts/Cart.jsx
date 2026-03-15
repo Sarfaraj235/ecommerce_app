@@ -6,7 +6,7 @@ import { getCart, removeCartItem, updateCartItem } from "../../../state/cart/Act
 const normalizeCartItem = (item) => {
   const product = item?.product || {};
   const id = item?.id || item?._id || item?.cartItemId;
-  const qty = Number(item?.quantity ?? item?.qty ?? 1);
+  const qty = Math.max(1, Number(item?.quantity ?? item?.qty ?? 1));
   const discountedPrice = Number(product?.discountedPrice ?? item?.discountedPrice ?? item?.price ?? 0);
   const mrp = Number(product?.price ?? product?.mrp ?? item?.mrp ?? item?.oldPrice ?? discountedPrice);
 

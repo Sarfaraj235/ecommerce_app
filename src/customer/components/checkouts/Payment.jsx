@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
-import { useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../../state/config/ApiConfig";
 import { processMockPayment } from "../../../state/payment/mockGateway";
+import { getCart, removeCartItem } from "../../../state/cart/Action";
 
 const PAYMENT_MODE = import.meta.env.VITE_PAYMENT_MODE || "test";
 
 const normalizeCartItem = (item) => {
   const product = item?.product || {};
-  const quantity = Number(item?.quantity ?? item?.qty ?? 1);
+  const quantity = Math.max(1, Number(item?.quantity ?? item?.qty ?? 1));
   const discountedPrice = Number(product?.discountedPrice ?? item?.discountedPrice ?? item?.price ?? 0);
 
   return {
@@ -21,16 +22,36 @@ const normalizeCartItem = (item) => {
 
 export default function Payment({ setStep, orderId, address }) {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { cartItems } = useSelector((state) => state.cart);
+  const [searchParams] = useSearchParams();
+  const buyNowProductId = searchParams.get("productId");
+  const isBuyNow = searchParams.get("buyNow") === "1" && buyNowProductId;
   const [method, setMethod] = useState("card");
   const [isProcessing, setIsProcessing] = useState(false);
   const [outcome, setOutcome] = useState("success");
   const [paymentResult, setPaymentResult] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
 
+  const getProductId = (item) =>
+    item?.product?.id ||
+    item?.product?._id ||
+    item?.productId ||
+    item?.product?.productId ||
+    item?.id ||
+    item?._id;
+
+  const filteredCartItems = useMemo(() => {
+    if (!isBuyNow) return Array.isArray(cartItems) ? cartItems : [];
+    const target = String(buyNowProductId);
+    return (Array.isArray(cartItems) ? cartItems : []).filter(
+      (item) => String(getProductId(item)) === target
+    );
+  }, [cartItems, isBuyNow, buyNowProductId]);
+
   const items = useMemo(
-    () => (Array.isArray(cartItems) ? cartItems.map(normalizeCartItem) : []),
-    [cartItems]
+    () => (Array.isArray(filteredCartItems) ? filteredCartItems.map(normalizeCartItem) : []),
+    [filteredCartItems]
   );
 
   const subtotal = useMemo(
@@ -41,6 +62,20 @@ export default function Payment({ setStep, orderId, address }) {
   const deliveryCharge = 0;
   const discount = 0;
   const total = Math.max(0, subtotal + deliveryCharge - discount);
+
+  const clearCartAfterPayment = async () => {
+    const ids = (Array.isArray(filteredCartItems) ? filteredCartItems : [])
+      .map((item) => item?.id || item?._id || item?.cartItemId)
+      .filter((id) => id !== undefined && id !== null && String(id).trim() !== "");
+
+    if (!ids.length) {
+      await dispatch(getCart());
+      return;
+    }
+
+    await Promise.allSettled(ids.map((id) => dispatch(removeCartItem(id))));
+    await dispatch(getCart());
+  };
 
   const handlePayment = async () => {
     if (!orderId || total <= 0 || isProcessing) return;
@@ -80,6 +115,9 @@ export default function Payment({ setStep, orderId, address }) {
       });
 
       setPaymentResult(response);
+      if (response.status === "captured") {
+        await clearCartAfterPayment();
+      }
     } catch (error) {
       setErrorMessage(error?.response?.data?.message || error?.message || "Unable to process payment.");
     } finally {

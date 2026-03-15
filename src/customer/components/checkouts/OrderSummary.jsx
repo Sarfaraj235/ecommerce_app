@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
+import { useSearchParams } from "react-router-dom";
 
 const normalizeCartItem = (item) => {
   const product = item?.product || {};
-  const quantity = Number(item?.quantity ?? item?.qty ?? 1);
+  const quantity = Math.max(1, Number(item?.quantity ?? item?.qty ?? 1));
   const discountedPrice = Number(product?.discountedPrice ?? item?.discountedPrice ?? item?.price ?? 0);
 
   return {
@@ -16,10 +17,29 @@ const normalizeCartItem = (item) => {
 
 export default function OrderSummary({ setStep, address, orderId }) {
   const { cartItems } = useSelector((state) => state.cart);
+  const [searchParams] = useSearchParams();
+  const buyNowProductId = searchParams.get("productId");
+  const isBuyNow = searchParams.get("buyNow") === "1" && buyNowProductId;
+
+  const getProductId = (item) =>
+    item?.product?.id ||
+    item?.product?._id ||
+    item?.productId ||
+    item?.product?.productId ||
+    item?.id ||
+    item?._id;
+
+  const filteredCartItems = useMemo(() => {
+    if (!isBuyNow) return Array.isArray(cartItems) ? cartItems : [];
+    const target = String(buyNowProductId);
+    return (Array.isArray(cartItems) ? cartItems : []).filter(
+      (item) => String(getProductId(item)) === target
+    );
+  }, [cartItems, isBuyNow, buyNowProductId]);
 
   const items = useMemo(
-    () => (Array.isArray(cartItems) ? cartItems.map(normalizeCartItem) : []),
-    [cartItems]
+    () => (Array.isArray(filteredCartItems) ? filteredCartItems.map(normalizeCartItem) : []),
+    [filteredCartItems]
   );
 
   const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);

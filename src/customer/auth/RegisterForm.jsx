@@ -8,7 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useDispatch, useSelector } from "react-redux";
 import { register, getUser, clearAuthError } from "../../state/auth/Action";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const fields = [
   { name: "firstName", type: "text", placeholder: "First Name" },
@@ -20,8 +20,10 @@ export default function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { jwt, user, isLoading, error } = useSelector((state) => state.auth);
+  const redirectPath = new URLSearchParams(location.search).get("redirect");
 
   const getRole = (sourceUser) =>
     String(sourceUser?.role || sourceUser?.authorities?.[0]?.authority || "").toUpperCase();
@@ -40,8 +42,9 @@ export default function RegisterForm() {
     if (!jwt || !user) return;
     const role = getRole(user);
     if (role === "ADMIN" || role === "ROLE_ADMIN") navigate("/admin", { replace: true });
+    else if (redirectPath && redirectPath.startsWith("/")) navigate(redirectPath, { replace: true });
     else navigate("/", { replace: true });
-  }, [jwt, user, navigate]);
+  }, [jwt, user, navigate, redirectPath]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -123,7 +126,11 @@ export default function RegisterForm() {
         <span
           onClick={() => {
             dispatch(clearAuthError());
-            navigate("/login");
+            if (redirectPath && redirectPath.startsWith("/")) {
+              navigate(`/login?redirect=${encodeURIComponent(redirectPath)}`);
+            } else {
+              navigate("/login");
+            }
           }}
           className="cursor-pointer font-semibold text-sky-700 hover:underline"
         >

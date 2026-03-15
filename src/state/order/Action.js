@@ -10,7 +10,15 @@ export const createOrder = (reqData) => async (dispatch) => {
     const { data } = await api.post("/api/orders/", reqData.address);
     const orderId = data?.id || data?._id;
     if (orderId && reqData?.navigate) {
-      reqData.navigate(`/checkout?step=3&order_id=${orderId}`);
+      const params = new URLSearchParams({
+        step: "3",
+        order_id: String(orderId),
+      });
+      if (reqData?.buyNow === "1" && reqData?.productId) {
+        params.set("buyNow", "1");
+        params.set("productId", String(reqData.productId));
+      }
+      reqData.navigate(`/checkout?${params.toString()}`);
     }
     dispatch({ type: CREATE_ORDER_SUCCESS, payload: data });
   } catch (error) {

@@ -41,12 +41,12 @@ function App() {
   }, [jwt, user, dispatch]);
 
   return (
-    <>
+    <div className="lux-root min-h-screen">
       <Routes>
         <Route path='/*' element={<CustomerRoute><CustomerRouters /></CustomerRoute>} />
         <Route path="/admin/*" element={<AdminRoute><AdminRouters /></AdminRoute>} />
       </Routes>
-    </>
+    </div>
   )
 }
 

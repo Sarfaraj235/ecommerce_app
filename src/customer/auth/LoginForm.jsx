@@ -112,7 +112,11 @@ export default function LoginForm() {
         <span
           onClick={() => {
             dispatch(clearAuthError());
-            navigate("/register");
+            if (redirectPath && redirectPath.startsWith("/")) {
+              navigate(`/register?redirect=${encodeURIComponent(redirectPath)}`);
+            } else {
+              navigate("/register");
+            }
           }}
           className="cursor-pointer font-semibold text-emerald-700 hover:underline"
         >

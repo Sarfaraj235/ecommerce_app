@@ -9,6 +9,9 @@ export default function AuthModal({ open, handleClose }) {
   const location = useLocation();
   const navigate = useNavigate();
   const activeForm = location.pathname === "/register" ? "register" : "login";
+  const redirectPath = new URLSearchParams(location.search).get("redirect");
+  const redirectQuery =
+    redirectPath && redirectPath.startsWith("/") ? `?redirect=${encodeURIComponent(redirectPath)}` : "";
 
   if (!open) return null;
 
@@ -55,7 +58,7 @@ export default function AuthModal({ open, handleClose }) {
               <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
                 <button
                   onClick={() => {
-                    navigate("/login");
+                    navigate(`/login${redirectQuery}`);
                   }}
                   className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
                     activeForm === "login"
@@ -68,7 +71,7 @@ export default function AuthModal({ open, handleClose }) {
 
                 <button
                   onClick={() => {
-                    navigate("/register");
+                    navigate(`/register${redirectQuery}`);
                   }}
                   className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
                     activeForm === "register"

@@ -12,9 +12,6 @@ import {
   CardHeader,
   Alert,
   Button,
-  FormControl,
-  MenuItem,
-  Select,
   Stack,
 } from "@mui/material";
 import { adminApi } from "../services/adminApi";
@@ -73,18 +70,6 @@ const Customers = () => {
     [customers]
   );
 
-  const handleRoleChange = async (userId, role) => {
-    setError("");
-    try {
-      const updated = await adminApi.updateCustomerRole(userId, role);
-      setCustomers((prev) =>
-        prev.map((item) => (String(pickId(item)) === String(userId) ? { ...item, ...updated } : item))
-      );
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || "Failed to update user role");
-    }
-  };
-
   const handleDeleteUser = async (userId) => {
     setError("");
     try {
@@ -134,17 +119,7 @@ const Customers = () => {
                   <TableCell>{user.firstName || "-"}</TableCell>
                   <TableCell>{user.lastName || "-"}</TableCell>
                   <TableCell>{user.email || "-"}</TableCell>
-                  <TableCell align="center">
-                    <FormControl size="small" sx={{ minWidth: 110 }}>
-                      <Select
-                        value={user.role || "USER"}
-                        onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                      >
-                        <MenuItem value="USER">USER</MenuItem>
-                        <MenuItem value="ADMIN">ADMIN</MenuItem>
-                      </Select>
-                    </FormControl>
-                  </TableCell>
+                  <TableCell align="center">{user.role || "USER"}</TableCell>
                   <TableCell align="center">{user.id}</TableCell>
                   <TableCell align="center">
                     <Stack direction="row" justifyContent="center">

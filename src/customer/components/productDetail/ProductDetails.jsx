@@ -178,7 +178,8 @@ export default function ProductDetails() {
 
   const handleAddToCart = async () => {
     if (!jwt) {
-      navigate("/login");
+      const redirect = encodeURIComponent("/cart");
+      navigate(`/login?redirect=${redirect}`);
       return;
     }
 
@@ -200,7 +201,48 @@ export default function ProductDetails() {
       await dispatch(getCart());
       navigate("/cart");
     } catch (err) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403 || err?.message === "Forbidden") {
+        const redirect = encodeURIComponent("/cart");
+        navigate(`/login?redirect=${redirect}`);
+        return;
+      }
       setAddToCartError(err.message || "Unable to add item to cart.");
+    }
+  };
+
+  const handleBuyNow = async () => {
+    if (!jwt) {
+      const redirect = encodeURIComponent(`/checkout?step=2&buyNow=1&productId=${currentProduct.id ?? productId}`);
+      navigate(`/login?redirect=${redirect}`);
+      return;
+    }
+
+    setAddToCartError("");
+    const numericProductId = Number(currentProduct.id ?? productId);
+    if (Number.isNaN(numericProductId) || numericProductId <= 0) {
+      setAddToCartError("Invalid product id. Please reload and try again.");
+      return;
+    }
+
+    const payload = {
+      productId: numericProductId,
+      size: activeSize,
+      quantity: 1,
+    };
+
+    try {
+      await dispatch(addItemToCart(payload));
+      await dispatch(getCart());
+      navigate(`/checkout?step=2&buyNow=1&productId=${currentProduct.id ?? productId}`);
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403 || err?.message === "Forbidden") {
+        const redirect = encodeURIComponent(`/checkout?step=2&buyNow=1&productId=${currentProduct.id ?? productId}`);
+        navigate(`/login?redirect=${redirect}`);
+        return;
+      }
+      setAddToCartError(err.message || "Unable to buy this item right now.");
     }
   };
 
@@ -253,13 +295,22 @@ export default function ProductDetails() {
             </div>
           </div>
 
-          <button
-            onClick={handleAddToCart}
-            disabled={cartLoading}
-            className="mt-10 w-full rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 py-3 font-bold tracking-wide text-white shadow-md transition hover:opacity-90"
-          >
-            {cartLoading ? "Adding..." : "Add To Cart"}
-          </button>
+          <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              onClick={handleAddToCart}
+              disabled={cartLoading}
+              className="w-full rounded-xl border border-indigo-200 bg-white py-3 font-bold tracking-wide text-indigo-700 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {cartLoading ? "Adding..." : "Add To Cart"}
+            </button>
+            <button
+              onClick={handleBuyNow}
+              disabled={cartLoading}
+              className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 py-3 font-bold tracking-wide text-white shadow-md transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {cartLoading ? "Processing..." : "Buy Now"}
+            </button>
+          </div>
           {addToCartError && <p className="mt-3 text-sm text-red-600">{addToCartError}</p>}
         </div>
       </div>

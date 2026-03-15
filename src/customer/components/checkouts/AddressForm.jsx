@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { createOrder } from "../../../state/order/Action";
 
 const CHECKOUT_ADDRESS_KEY = "checkout_address";
@@ -8,6 +8,7 @@ const CHECKOUT_ADDRESS_KEY = "checkout_address";
 export default function AddressForm({ setStep, setAddress, nextStep = 2, createOrderOnSubmit = false }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { loading, error } = useSelector((state) => state.order);
   const [validationError, setValidationError] = useState("");
   const [form, setForm] = useState({
@@ -44,10 +45,14 @@ export default function AddressForm({ setStep, setAddress, nextStep = 2, createO
     localStorage.setItem(CHECKOUT_ADDRESS_KEY, JSON.stringify(selectedAddress));
     setAddress(selectedAddress);
     if (createOrderOnSubmit) {
+      const buyNow = searchParams.get("buyNow");
+      const productId = searchParams.get("productId");
       dispatch(
         createOrder({
           address: selectedAddress,
           navigate,
+          buyNow,
+          productId,
         })
       );
       return;

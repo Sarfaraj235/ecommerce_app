@@ -36,6 +36,25 @@ export const findProducts = (reqData) => async (dispatch) => {
       (Array.isArray(responseData) && responseData) ||
       [];
 
+    const mergeUniqueProducts = (existing, incoming) => {
+      const merged = [...existing];
+      const seen = new Set(
+        existing.map((item) =>
+          String(item?.id || item?._id || item?.productId || `${item?.title || ""}-${item?.price || ""}`)
+        )
+      );
+
+      incoming.forEach((item) => {
+        const key = String(item?.id || item?._id || item?.productId || `${item?.title || ""}-${item?.price || ""}`);
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push(item);
+        }
+      });
+
+      return merged;
+    };
+
     const buildParams = (categoryValue) => {
       const params = new URLSearchParams();
 
@@ -78,6 +97,8 @@ export const findProducts = (reqData) => async (dispatch) => {
       men_watch: ["mens_watch", "mens_watches", "men_watches", "mens watch", "men watch", "watches", "watch"],
       mens_watches: ["men_watches", "mens_watch", "men_watch", "mens watches", "men watches", "watch", "watches"],
       men_watches: ["mens_watches", "mens_watch", "men_watch", "mens watches", "men watches", "watch", "watches"],
+      watches: ["watch", "mens_watch", "men_watch", "mens_watches", "men_watches", "mens watch", "men watch", "mens watches", "men watches"],
+      watch: ["watches", "mens_watch", "men_watch", "mens_watches", "men_watches", "mens watch", "men watch", "mens watches", "men watches"],
       mens_jackets: ["mens_jacket", "men_jackets", "men_jacket", "mens jacket", "men jacket", "jacket", "jackets"],
       mens_kurta: ["men_kurta", "mens kurta", "men kurta"],
     };
@@ -108,51 +129,59 @@ export const findProducts = (reqData) => async (dispatch) => {
     }
 
     const { data } = await fetchProductsList(buildParams(category));
+    let baseData = data;
+    let mergedContent = parseProductList(baseData);
 
-    const content = parseProductList(data);
-
-    // Fallback for backends that store category names with spaces instead of underscores.
-    if (
-      content.length === 0 &&
-      typeof category === "string" &&
-      category.trim() &&
-      category.includes("_")
-    ) {
-      const categoryWithSpaces = category.replace(/_/g, " ");
-      const retry = await fetchProductsList(buildParams(categoryWithSpaces));
-      dispatch({
-        type: FIND_PRODUCTS_SUCCESS,
-        payload: retry.data,
-      });
-      return;
+    const categoryCandidates = [];
+    if (typeof category === "string" && category.trim()) {
+      const primary = category.trim();
+      categoryCandidates.push(primary);
+      if (primary.includes("_")) categoryCandidates.push(primary.replace(/_/g, " "));
+      const aliases = categoryAliasMap[primary.toLowerCase()] || [];
+      aliases.forEach((alias) => categoryCandidates.push(alias));
     }
 
-    // Retry common category aliases when the primary category returns no products.
-    if (content.length === 0 && typeof category === "string" && category.trim()) {
-      const key = category.trim().toLowerCase();
-      const aliases = categoryAliasMap[key] || [];
-      for (const alias of aliases) {
-        try {
-          const retry = await fetchProductsList(buildParams(alias));
-          const retryContent = parseProductList(retry.data);
-          if (retryContent.length > 0) {
-            dispatch({
-              type: FIND_PRODUCTS_SUCCESS,
-              payload: retry.data,
-            });
-            return;
-          }
-        } catch {
-          // Continue trying other aliases.
+    const uniqueCandidates = Array.from(new Set(categoryCandidates.map((c) => String(c).trim()).filter(Boolean)));
+
+    // Merge products across category aliases so items saved with older/newer slugs all appear in one listing.
+    for (const candidate of uniqueCandidates) {
+      if (typeof category === "string" && candidate.toLowerCase() === category.trim().toLowerCase()) continue;
+      try {
+        const retry = await fetchProductsList(buildParams(candidate));
+        const retryContent = parseProductList(retry.data);
+        if (retryContent.length > 0) {
+          mergedContent = mergeUniqueProducts(mergedContent, retryContent);
         }
+      } catch {
+        // Continue trying other aliases.
       }
     }
 
-    console.log("product data: ", data);
+    if (mergedContent.length > parseProductList(baseData).length) {
+      if (Array.isArray(baseData)) {
+        baseData = mergedContent;
+      } else if (Array.isArray(baseData?.content)) {
+        baseData = {
+          ...baseData,
+          content: mergedContent,
+          totalElements: mergedContent.length,
+          totalPages: 1,
+          number: 0,
+        };
+      } else if (Array.isArray(baseData?.products)) {
+        baseData = { ...baseData, products: mergedContent };
+      } else if (Array.isArray(baseData?.data)) {
+        baseData = { ...baseData, data: mergedContent };
+      } else {
+        baseData = mergedContent;
+      }
+    }
+
+    console.log("product data: ", baseData);
     
     dispatch({
       type: FIND_PRODUCTS_SUCCESS,
-      payload: data,
+      payload: baseData,
     });
   } catch (error) {
     console.error("findProducts error:", error.response?.data || error.message);

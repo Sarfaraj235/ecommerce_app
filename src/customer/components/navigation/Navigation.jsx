@@ -79,6 +79,7 @@ function Navigation() {
   const isLoggedIn = Boolean(user || jwt);
   const isAuthRoute =
     location.pathname === "/login" || location.pathname === "/register";
+  const authRedirectPath = new URLSearchParams(location.search).get("redirect");
   const showAuthModal = isAuthRoute && !isLoggedIn;
   const firstName = pickFirstName(user, jwt);
   const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -93,19 +94,27 @@ function Navigation() {
 
   useEffect(() => {
     if (isAuthRoute && isLoggedIn) {
-      navigate("/", { replace: true });
+      if (authRedirectPath && authRedirectPath.startsWith("/")) {
+        navigate(authRedirectPath, { replace: true });
+      } else {
+        navigate("/", { replace: true });
+      }
     }
-  }, [isAuthRoute, isLoggedIn, navigate]);
+  }, [isAuthRoute, isLoggedIn, navigate, authRedirectPath]);
 
   /* -------------------------------------------------------
      🔧 HELPERS
   ------------------------------------------------------- */
   const handleOpenLogin = () => {
-    navigate("/login");
+    const currentPath = `${location.pathname}${location.search}`;
+    const redirect = encodeURIComponent(currentPath);
+    navigate(`/login?redirect=${redirect}`);
   };
 
   const handleOpenRegister = () => {
-    navigate("/register");
+    const currentPath = `${location.pathname}${location.search}`;
+    const redirect = encodeURIComponent(currentPath);
+    navigate(`/register?redirect=${redirect}`);
   };
 
   const handleCloseAuth = () => {
